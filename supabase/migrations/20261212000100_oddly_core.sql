@@ -279,6 +279,7 @@ begin
  if m.current_round<total_rounds then
   if p_next_question_id is null or p_next_starter_seat is null then raise exception 'next_round_data_required' using errcode='22023'; end if;
   if not exists(select 1 from public.oddly_questions where id=p_next_question_id and status='approved') then raise exception 'question_not_approved' using errcode='22023'; end if;
+  if (select count(*) from public.oddly_answers where question_id=p_next_question_id and not flagged)<40 then raise exception 'question_insufficient_answers' using errcode='22023'; end if;
   if not exists(select 1 from public.oddly_match_players where match_id=p_match_id and seat=p_next_starter_seat) then raise exception 'invalid_starter_seat' using errcode='22023'; end if;
   if exists(
    select 1 from public.oddly_match_rounds old_round
