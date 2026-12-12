@@ -1,0 +1,45 @@
+export type Json=string|number|boolean|null|{[key:string]:Json|undefined}|Json[];
+type Table<Row,Insert,Update=Partial<Insert>>={Row:Row;Insert:Insert;Update:Update;Relationships:[]};
+export type Database={
+ public:{
+  Tables:{
+   oddly_players:Table<
+    {id:string;user_id:string|null;guest_token_hash:string|null;nickname:string;is_anonymous:boolean;rating:number;games:number;wins:number;daily_streak:number;last_daily_date:string|null;role:"player"|"admin"|"moderator";created_at:string;updated_at:string},
+    {id?:string;user_id?:string|null;guest_token_hash?:string|null;nickname:string;is_anonymous?:boolean;rating?:number;games?:number;wins?:number;daily_streak?:number;last_daily_date?:string|null;role?:"player"|"admin"|"moderator"}
+   >;
+   oddly_matches:Table<
+    {id:string;code:string|null;mode:"duel"|"room"|"bot";status:"queued"|"lobby"|"in_progress"|"finished"|"abandoned";rated:boolean;config:Json;current_round:number;current_seat:number|null;turn_deadline_at:string|null;state_version:number;created_by:string|null;created_at:string;started_at:string|null;finished_at:string|null},
+    {id?:string;code?:string|null;mode:"duel"|"room"|"bot";status?:"queued"|"lobby"|"in_progress"|"finished"|"abandoned";rated?:boolean;config?:Json;current_round?:number;current_seat?:number|null;turn_deadline_at?:string|null;state_version?:number;created_by?:string|null}
+   >;
+   oddly_match_players:Table<
+    {match_id:string;player_id:string;seat:number;kind:"human"|"bot";total:number;round_points:number;is_eliminated:boolean;is_active:boolean;result:string|null;rating_before:number|null;rating_after:number|null;last_seen_at:string|null;timeouts_first_turn_streak:number;joined_at:string},
+    {match_id:string;player_id:string;seat:number;kind?:"human"|"bot";total?:number;round_points?:number;is_eliminated?:boolean;is_active?:boolean;result?:string|null;rating_before?:number|null;rating_after?:number|null;last_seen_at?:string|null;timeouts_first_turn_streak?:number}
+   >;
+   oddly_match_rounds:Table<
+    {match_id:string;round_no:number;question_id:string;starter_seat:number;status:"active"|"finished";winner_seat:number|null;started_at:string;finished_at:string|null},
+    {match_id:string;round_no:number;question_id:string;starter_seat:number;status?:"active"|"finished";winner_seat?:number|null}
+   >;
+   oddly_match_moves:Table<
+    {id:string;match_id:string;round_no:number;seat:number;move_no:number;idempotency_key:string;raw_input:string;matched_answer_id:string|null;correction_type:"none"|"typo"|"layout"|"prefix"|"llm";corrected_text:string|null;base_score:number|null;points:number;result:"accepted"|"duplicate"|"invalid"|"timeout"|"tech_error"|"ambiguous"|"pending_review";created_at:string},
+    {id?:string;match_id:string;round_no:number;seat:number;move_no:number;idempotency_key:string;raw_input:string;matched_answer_id?:string|null;correction_type?:"none"|"typo"|"layout"|"prefix"|"llm";corrected_text?:string|null;base_score?:number|null;points?:number;result:"accepted"|"duplicate"|"invalid"|"timeout"|"tech_error"|"ambiguous"|"pending_review"}
+   >;
+   oddly_questions:Table<
+    {id:string;text:string;category:string;difficulty:number;status:"draft"|"review"|"approved"|"retired";source:string|null;normalization_config:Json;created_at:string;approved_at:string|null;created_by:string|null},
+    {id?:string;text:string;category:string;difficulty?:number;status?:"draft"|"review"|"approved"|"retired";source?:string|null;normalization_config?:Json;approved_at?:string|null;created_by?:string|null}
+   >;
+  };
+  Views:Record<string,never>;
+  Functions:{
+   oddly_tick_match:{Args:{p_match_id:string};Returns:Json};
+   oddly_advance_match_round:{Args:{p_match_id:string;p_next_question_id:string|null;p_next_starter_seat:number|null};Returns:Json};
+  };
+  Enums:{
+   oddly_question_status:"draft"|"review"|"approved"|"retired";
+   oddly_match_mode:"duel"|"room"|"bot";
+   oddly_match_status:"queued"|"lobby"|"in_progress"|"finished"|"abandoned";
+   oddly_move_result:"accepted"|"duplicate"|"invalid"|"timeout"|"tech_error"|"ambiguous"|"pending_review";
+   oddly_correction_type:"none"|"typo"|"layout"|"prefix"|"llm";
+  };
+  CompositeTypes:Record<string,never>;
+ }
+};
