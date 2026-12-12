@@ -32,6 +32,9 @@ export type Database={
   Functions:{
    oddly_tick_match:{Args:{p_match_id:string};Returns:Json};
    oddly_advance_match_round:{Args:{p_match_id:string;p_next_question_id:string|null;p_next_starter_seat:number|null};Returns:Json};
+   oddly_create_room:{Args:{p_host_id:string;p_code:string;p_rounds?:number;p_turn_seconds?:number};Returns:Json};
+   oddly_join_room:{Args:{p_code:string;p_player_id:string};Returns:Json};
+   oddly_start_room:{Args:{p_match_id:string;p_host_id:string;p_question_id:string;p_starter_seat?:number};Returns:Json};
   };
   Enums:{
    oddly_question_status:"draft"|"review"|"approved"|"retired";
