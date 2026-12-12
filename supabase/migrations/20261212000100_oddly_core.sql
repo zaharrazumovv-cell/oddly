@@ -60,6 +60,8 @@ create table if not exists public.oddly_match_players (
  primary key(match_id,player_id), unique(match_id,seat)
 );
 create index if not exists oddly_match_players_player_idx on public.oddly_match_players(player_id);
+alter table public.oddly_match_players add column if not exists is_active boolean not null default true;
+create unique index if not exists oddly_one_active_match_per_player_idx on public.oddly_match_players(player_id) where is_active;
 create table if not exists public.oddly_match_rounds (
  match_id uuid not null references public.oddly_matches(id) on delete cascade, round_no smallint not null,
  question_id uuid not null references public.oddly_questions(id), starter_seat smallint not null,
