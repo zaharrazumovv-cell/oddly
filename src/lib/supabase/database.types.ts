@@ -7,6 +7,10 @@ export type Database={
     {id:string;user_id:string|null;guest_token_hash:string|null;nickname:string;is_anonymous:boolean;rating:number;games:number;wins:number;daily_streak:number;last_daily_date:string|null;role:"player"|"admin"|"moderator";created_at:string;updated_at:string},
     {id?:string;user_id?:string|null;guest_token_hash?:string|null;nickname:string;is_anonymous?:boolean;rating?:number;games?:number;wins?:number;daily_streak?:number;last_daily_date?:string|null;role?:"player"|"admin"|"moderator"}
    >;
+   oddly_answers:Table<
+    {id:string;question_id:string;display:string;normalized:string;stem_key:string|null;aliases:string[];known:number;origin:"llm"|"wikidata"|"moderator"|"fallback";flagged:boolean;created_at:string},
+    {id?:string;question_id:string;display:string;normalized:string;stem_key?:string|null;aliases?:string[];known:number;origin?:"llm"|"wikidata"|"moderator"|"fallback";flagged?:boolean}
+   >;
    oddly_matches:Table<
     {id:string;code:string|null;mode:"duel"|"room"|"bot";status:"queued"|"lobby"|"in_progress"|"finished"|"abandoned";rated:boolean;config:Json;current_round:number;current_seat:number|null;turn_deadline_at:string|null;state_version:number;created_by:string|null;created_at:string;started_at:string|null;finished_at:string|null},
     {id?:string;code?:string|null;mode:"duel"|"room"|"bot";status?:"queued"|"lobby"|"in_progress"|"finished"|"abandoned";rated?:boolean;config?:Json;current_round?:number;current_seat?:number|null;turn_deadline_at?:string|null;state_version?:number;created_by?:string|null}
@@ -30,6 +34,7 @@ export type Database={
   };
   Views:Record<string,never>;
   Functions:{
+   oddly_submit_move:{Args:{p_match_id:string;p_player_id:string;p_round_no:number;p_idempotency_key:string;p_raw_input:string;p_answer_id:string|null;p_result:"accepted"|"duplicate"|"invalid"|"timeout"|"tech_error"|"ambiguous"|"pending_review";p_correction?:"none"|"typo"|"layout"|"prefix"|"llm";p_corrected_text?:string|null};Returns:Json};
    oddly_tick_match:{Args:{p_match_id:string};Returns:Json};
    oddly_advance_match_round:{Args:{p_match_id:string;p_next_question_id:string|null;p_next_starter_seat:number|null};Returns:Json};
    oddly_create_room:{Args:{p_host_id:string;p_code:string;p_rounds?:number;p_turn_seconds?:number};Returns:Json};
