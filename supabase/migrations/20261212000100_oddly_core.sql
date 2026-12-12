@@ -170,7 +170,7 @@ create or replace function public.oddly_submit_move(
  p_answer_id uuid,p_result public.oddly_move_result,p_correction public.oddly_correction_type default 'none',p_corrected_text text default null
 ) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
 declare m public.oddly_matches%rowtype; r public.oddly_match_rounds%rowtype; mp public.oddly_match_players%rowtype;
- a public.oddly_answers%rowtype; pts integer:=0; next_seat smallint; active_count integer; winner smallint; move_id uuid; move_no integer;
+ a public.oddly_answers%rowtype; pts integer:=0; next_seat smallint; active_count integer; winner smallint; move_id uuid; move_no integer; limit_reached boolean:=false; top_points integer; top_count integer;
 begin
  if p_raw_input is null or char_length(trim(p_raw_input)) not between 1 and 80 then raise exception 'invalid_input' using errcode='22023'; end if;
  select * into m from public.oddly_matches where id=p_match_id for update;
@@ -181,6 +181,7 @@ begin
  if not found or mp.seat<>m.current_seat or mp.is_eliminated then raise exception 'not_your_turn' using errcode='42501'; end if;
  if m.turn_deadline_at is not null and clock_timestamp()>m.turn_deadline_at then raise exception 'turn_expired' using errcode='57014'; end if;
  if exists(select 1 from public.oddly_match_moves where match_id=p_match_id and idempotency_key=p_idempotency_key) then return jsonb_build_object('status','duplicate_request','state_version',m.state_version); end if;
+ if p_result in ('tech_error','ambiguous','pending_review') then return jsonb_build_object('status',p_result,'state_version',m.state_version); end if;
  if p_result='accepted' then
   if p_answer_id is null then raise exception 'answer_required' using errcode='22023'; end if;
   select * into a from public.oddly_answers where id=p_answer_id and question_id=r.question_id;
@@ -193,11 +194,17 @@ begin
  values(p_match_id,p_round_no,mp.seat,move_no,p_idempotency_key,trim(p_raw_input),case when p_result='accepted' then p_answer_id end,p_correction,p_corrected_text,case when p_result='accepted' then pts end,pts,p_result) returning id into move_id;
  if p_result='accepted' then
   update public.oddly_match_players set total=total+pts,round_points=round_points+pts where match_id=p_match_id and player_id=p_player_id;
-  if (select count(*) from public.oddly_match_moves where match_id=p_match_id and round_no=p_round_no and seat=mp.seat and result='accepted')>=coalesce((m.config->>'max_answers_per_player')::int,10) then update public.oddly_match_players set is_eliminated=true where match_id=p_match_id and player_id=p_player_id; end if;
+  if (select count(*) from public.oddly_match_moves where match_id=p_match_id and round_no=p_round_no and seat=mp.seat and result='accepted')>=coalesce((m.config->>'max_answers_per_player')::int,10) then update public.oddly_match_players set is_eliminated=true where match_id=p_match_id and player_id=p_player_id; limit_reached:=true; end if;
  else update public.oddly_match_players set is_eliminated=true where match_id=p_match_id and player_id=p_player_id; end if;
  select count(*) into active_count from public.oddly_match_players where match_id=p_match_id and not is_eliminated;
- if active_count<=1 then
-  select seat into winner from public.oddly_match_players where match_id=p_match_id and not is_eliminated limit 1;
+ if active_count<=1 or limit_reached then
+  if limit_reached then
+   select max(round_points) into top_points from public.oddly_match_players where match_id=p_match_id;
+   select count(*) into top_count from public.oddly_match_players where match_id=p_match_id and round_points=top_points;
+   if top_count=1 then select seat into winner from public.oddly_match_players where match_id=p_match_id and round_points=top_points limit 1; else winner:=null; end if;
+  else
+   select seat into winner from public.oddly_match_players where match_id=p_match_id and not is_eliminated limit 1;
+  end if;
   update public.oddly_match_rounds set status='finished',winner_seat=winner,finished_at=now() where match_id=p_match_id and round_no=p_round_no;
   if winner is not null then update public.oddly_match_players set total=total+coalesce((m.config->>'winner_bonus')::int,50) where match_id=p_match_id and seat=winner; end if;
   update public.oddly_matches set turn_deadline_at=null,state_version=state_version+1 where id=p_match_id;
