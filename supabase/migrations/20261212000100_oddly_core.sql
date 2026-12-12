@@ -217,3 +217,36 @@ begin
 end $$;
 revoke all on function public.oddly_submit_move(uuid,uuid,smallint,uuid,text,uuid,public.oddly_move_result,public.oddly_correction_type,text) from public,anon,authenticated;
 grant execute on function public.oddly_submit_move(uuid,uuid,smallint,uuid,text,uuid,public.oddly_move_result,public.oddly_correction_type,text) to service_role;
+
+-- Lazy, idempotent timeout transition. Repeated ticks serialize on the match row.
+create or replace function public.oddly_tick_match(p_match_id uuid)
+returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare m public.oddly_matches%rowtype; r public.oddly_match_rounds%rowtype;
+ mp public.oddly_match_players%rowtype; next_seat smallint; active_count integer; winner smallint; move_no integer; move_id uuid;
+begin
+ select * into m from public.oddly_matches where id=p_match_id for update;
+ if not found or m.status<>'in_progress' then return jsonb_build_object('status','not_active'); end if;
+ if m.turn_deadline_at is null or clock_timestamp()<=m.turn_deadline_at then return jsonb_build_object('status','not_due','state_version',m.state_version); end if;
+ select * into r from public.oddly_match_rounds where match_id=p_match_id and round_no=m.current_round for update;
+ if not found or r.status<>'active' then return jsonb_build_object('status','round_not_active'); end if;
+ select * into mp from public.oddly_match_players where match_id=p_match_id and seat=m.current_seat for update;
+ if not found or mp.is_eliminated then return jsonb_build_object('status','stale_turn','state_version',m.state_version); end if;
+ select coalesce(max(move_no),0)+1 into move_no from public.oddly_match_moves where match_id=p_match_id and round_no=m.current_round;
+ insert into public.oddly_match_moves(match_id,round_no,seat,move_no,idempotency_key,raw_input,result)
+ values(p_match_id,m.current_round,mp.seat,move_no,gen_random_uuid(),'Время вышло','timeout') returning id into move_id;
+ update public.oddly_match_players set is_eliminated=true where match_id=p_match_id and player_id=mp.player_id;
+ select count(*) into active_count from public.oddly_match_players where match_id=p_match_id and not is_eliminated;
+ if active_count<=1 then
+  select seat into winner from public.oddly_match_players where match_id=p_match_id and not is_eliminated limit 1;
+  update public.oddly_match_rounds set status='finished',winner_seat=winner,finished_at=now() where match_id=p_match_id and round_no=m.current_round;
+  if winner is not null then update public.oddly_match_players set total=total+coalesce((m.config->>'winner_bonus')::int,50) where match_id=p_match_id and seat=winner; end if;
+  update public.oddly_matches set turn_deadline_at=null,state_version=state_version+1 where id=p_match_id;
+  return jsonb_build_object('status','round_finished','winner_seat',winner,'move_id',move_id);
+ end if;
+ select seat into next_seat from public.oddly_match_players where match_id=p_match_id and not is_eliminated and seat>mp.seat order by seat limit 1;
+ if next_seat is null then select seat into next_seat from public.oddly_match_players where match_id=p_match_id and not is_eliminated order by seat limit 1; end if;
+ update public.oddly_matches set current_seat=next_seat,turn_deadline_at=clock_timestamp()+make_interval(secs=>coalesce((config->>'turn_seconds')::int,15)),state_version=state_version+1 where id=p_match_id;
+ return jsonb_build_object('status','timeout_recorded','next_seat',next_seat,'move_id',move_id);
+end $$;
+revoke all on function public.oddly_tick_match(uuid) from public,anon,authenticated;
+grant execute on function public.oddly_tick_match(uuid) to service_role;
