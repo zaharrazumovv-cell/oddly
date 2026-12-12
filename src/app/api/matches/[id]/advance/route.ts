@@ -13,7 +13,8 @@ export async function POST(_request:Request,{params}:{params:Promise<{id:string}
   if(!member)return NextResponse.json({error:"match_not_found"},{status:404});
   const {data:match,error:matchError}=await db.from("oddly_matches").select("mode,status,current_round,config").eq("id",id).single();
   if(matchError||!match)return NextResponse.json({error:"match_not_found"},{status:404});
-  const rounds=Number(match.config?.rounds??3);
+  const config=match.config&&typeof match.config==="object"&&!Array.isArray(match.config)?match.config:{};
+  const rounds=Number(config.rounds??3);
   if(match.current_round>=rounds){
    const {data,error}=await db.rpc("oddly_advance_match_round",{p_match_id:id,p_next_question_id:null,p_next_starter_seat:null});
    if(error)throw error;
