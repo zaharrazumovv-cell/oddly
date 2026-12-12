@@ -1,4 +1,4 @@
-import {createHash,createHmac,timingSafeEqual} from "node:crypto";
+import {createHash,createHmac,randomInt,randomUUID,timingSafeEqual} from "node:crypto";
 import {cookies} from "next/headers";
 import {getAdminClient} from "@/lib/supabase/admin";
 const COOKIE="oddly_session";
@@ -13,7 +13,7 @@ export async function readPlayerSession(){
  if(error||!data)return null;return data;
 }
 export async function createGuestPlayer(){
- const db=getAdminClient();const id=crypto.randomUUID();
+ const db=getAdminClient();const id=randomUUID();
  const nickname=makeNickname();const guestTokenHash=createHash("sha256").update(id).digest("hex");
  const {data,error}=await db.from("oddly_players").insert({id,nickname,guest_token_hash:guestTokenHash,is_anonymous:true}).select("id,nickname,rating,games,wins,daily_streak").single();
  if(error||!data)throw new Error(error?.message??"Could not create player");
@@ -22,7 +22,7 @@ export async function createGuestPlayer(){
 function makeNickname(){
  const animals=["Енот","Барсук","Сыч","Лис","Крот","Бобр","Ворон","Хорёк"];
  const adjectives=["Тихий","Ловкий","Сонный","Северный","Шустрый","Мудрый","Скрытный","Упрямый"];
- const n=Math.floor(Math.random()*9000)+1000;
- return adjectives[Math.floor(Math.random()*adjectives.length)]+" "+animals[Math.floor(Math.random()*animals.length)]+" "+n;
+ const n=randomInt(1000,10000);
+ return adjectives[randomInt(adjectives.length)]+" "+animals[randomInt(animals.length)]+" "+n;
 }
 export const SESSION_COOKIE=COOKIE;
