@@ -175,12 +175,15 @@ begin
  if p_raw_input is null or char_length(trim(p_raw_input)) not between 1 and 80 then raise exception 'invalid_input' using errcode='22023'; end if;
  select * into m from public.oddly_matches where id=p_match_id for update;
  if not found or m.status<>'in_progress' then raise exception 'match_not_active' using errcode='P0002'; end if;
+ if exists(select 1 from public.oddly_match_moves where match_id=p_match_id and idempotency_key=p_idempotency_key) then
+  select id into move_id from public.oddly_match_moves where match_id=p_match_id and idempotency_key=p_idempotency_key;
+  return jsonb_build_object('status','duplicate_request','move_id',move_id,'state_version',m.state_version);
+ end if;
  select * into r from public.oddly_match_rounds where match_id=p_match_id and round_no=p_round_no for update;
  if not found or r.status<>'active' or m.current_round<>p_round_no then raise exception 'round_not_active' using errcode='P0002'; end if;
  select * into mp from public.oddly_match_players where match_id=p_match_id and player_id=p_player_id for update;
  if not found or mp.seat<>m.current_seat or mp.is_eliminated then raise exception 'not_your_turn' using errcode='42501'; end if;
  if m.turn_deadline_at is not null and clock_timestamp()>m.turn_deadline_at then raise exception 'turn_expired' using errcode='57014'; end if;
- if exists(select 1 from public.oddly_match_moves where match_id=p_match_id and idempotency_key=p_idempotency_key) then return jsonb_build_object('status','duplicate_request','state_version',m.state_version); end if;
  if p_result in ('tech_error','ambiguous','pending_review') then return jsonb_build_object('status',p_result,'state_version',m.state_version); end if;
  if p_result='accepted' then
   if p_answer_id is null then raise exception 'answer_required' using errcode='22023'; end if;
