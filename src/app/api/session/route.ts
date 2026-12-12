@@ -12,5 +12,5 @@ export async function POST(){
   const response=NextResponse.json({player},{status:201});
   response.cookies.set(SESSION_COOKIE,cookieValue,{httpOnly:true,sameSite:"lax",secure:process.env.NODE_ENV==="production",path:"/",maxAge:60*60*24*30});
   return response;
- }catch(error){return NextResponse.json({error:"session_unavailable",message:error instanceof Error?error.message:"Unknown error"},{status:503});}
+ }catch(error){return NextResponse.json({error:"session_unavailable"},{status:503});}
 }
