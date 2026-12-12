@@ -272,6 +272,7 @@ begin
  if not found or m.status<>'in_progress' then raise exception 'match_not_active' using errcode='P0002'; end if;
  select * into r from public.oddly_match_rounds where match_id=p_match_id and round_no=m.current_round for update;
  if not found or r.status<>'finished' then raise exception 'round_not_finished' using errcode='P0002'; end if;
+ if r.finished_at is not null and clock_timestamp()<r.finished_at+interval '5 seconds' then raise exception 'recap_in_progress' using errcode='55000'; end if;
  total_rounds:=coalesce((m.config->>'rounds')::int,3);
  turn_seconds:=coalesce((m.config->>'turn_seconds')::int,15);
 
