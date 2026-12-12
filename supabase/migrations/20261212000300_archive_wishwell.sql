@@ -5,17 +5,17 @@ revoke all on schema wishwell_legacy from public, anon, authenticated;
 grant usage on schema wishwell_legacy to service_role;
 
 do $$
-declare table_name text;
+declare v_table_name text;
 begin
- foreach table_name in array array['needs','need_updates','audit_logs','profiles'] loop
+ foreach v_table_name in array array['needs','need_updates','audit_logs','profiles'] loop
   if exists(
    select 1 from information_schema.tables
-   where table_schema='public' and information_schema.tables.table_name=table_name and table_type='BASE TABLE'
+   where table_schema='public' and information_schema.tables.table_name=v_table_name and table_type='BASE TABLE'
   ) then
-   execute format('alter table public.%I set schema wishwell_legacy',table_name);
-   execute format('alter table wishwell_legacy.%I enable row level security',table_name);
-   execute format('revoke all on table wishwell_legacy.%I from public, anon, authenticated',table_name);
-   execute format('grant all on table wishwell_legacy.%I to service_role',table_name);
+   execute format('alter table public.%I set schema wishwell_legacy',v_table_name);
+   execute format('alter table wishwell_legacy.%I enable row level security',v_table_name);
+   execute format('revoke all on table wishwell_legacy.%I from public, anon, authenticated',v_table_name);
+   execute format('grant all on table wishwell_legacy.%I to service_role',v_table_name);
   end if;
  end loop;
 end $$;
